@@ -147,6 +147,26 @@ img{display:block}
 .confirm nav{display:flex;gap:10px}
 .confirm button{flex:1;border:0;border-radius:12px;padding:13px;font-weight:700;background:var(--line)}
 .confirm button.danger{background:var(--accent);color:#14161a}
+/* Banco de ejercicios (consulta) y ficha */
+.libcount{color:var(--muted);font-size:.9rem;margin:-8px 0 0}
+.ex.lib .more{margin-top:auto;font-size:.8rem;font-weight:700;color:var(--muted)}
+#fScrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30}
+#ficha{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--panel);border-radius:18px 18px 0 0;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.5);animation:fUp .22s ease-out}
+@keyframes fUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+#ficha .fhead{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line)}
+#ficha .fhead b{flex:1;font-family:var(--display);font-weight:900;font-size:1.5rem;line-height:1.05;text-transform:uppercase;letter-spacing:.01em}
+#ficha .fclose{width:42px;height:42px;flex:none;border:0;border-radius:50%;background:var(--panel2);font-size:1.15rem;font-weight:800}
+#ficha .fbody{overflow-y:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
+#ficha .fimg{width:100%;aspect-ratio:4/3;object-fit:contain;background:#fff;border-radius:12px;display:block}
+#ficha .fsec{display:flex;flex-direction:column;gap:5px}
+#ficha .fsec h3{margin:0;font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#ficha .fsec p{margin:0;font-size:1.02rem;line-height:1.5;white-space:pre-line}
+#ficha .tag{font-size:.8rem;padding:3px 10px}
+@media (min-width:700px){
+  #ficha{left:50%;top:50%;bottom:auto;right:auto;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:88vh;border-radius:18px;animation:fIn .18s ease-out}
+  @keyframes fIn{from{opacity:0}to{opacity:1}}
+}
+body.noscroll{overflow:hidden}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){#run{transition:none}}
 </style>
@@ -413,6 +433,17 @@ button.item:hover,button.item:focus-visible{outline-color:var(--accent)}
     </div>
   </section>
 
+  <!-- BANCO DE EJERCICIOS (solo consulta) -->
+  <section id="vBank" class="view" hidden>
+    <h2 class="vtitle">Banco de ejercicios</h2>
+    <p class="libcount" id="libCount"></p>
+    <div class="bankfilters">
+      <div class="searchbox"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/></svg></span><input class="inp" id="libSearch" type="search" placeholder="Buscar ejercicio (nombre, material, músculo…)" autocomplete="off" enterkeyhint="search"><button type="button" id="libClear" aria-label="Borrar búsqueda" hidden>✕</button></div>
+      <div class="filters" id="libFilters"></div>
+    </div>
+    <div class="bank" id="libList"></div>
+  </section>
+
   <!-- MIS EJERCICIOS -->
   <section id="vMine" class="view" hidden>
     <h2 class="vtitle">Mis ejercicios</h2>
@@ -444,9 +475,15 @@ button.item:hover,button.item:focus-visible{outline-color:var(--accent)}
 
 <div id="fab" hidden><div class="fi"><b id="fabInfo"></b><span id="fabTime"></span></div><button id="fabTimes">Configurar temporizador ↓</button></div>
 <div id="scrim" hidden></div>
+<div id="fScrim" hidden></div>
+<div id="ficha" role="dialog" aria-modal="true" aria-labelledby="fName" hidden>
+  <div class="fhead"><b id="fName"></b><button class="fclose" id="fClose" aria-label="Cerrar ficha">✕</button></div>
+  <div class="fbody" id="fBody"></div>
+</div>
 <nav id="drawer" hidden aria-label="Menú">
   <div class="dhead"><b id="dName"></b><span id="dGroup"></span></div>
   <button data-view="vTrain"><span class="ic">⏱</span>Entrenar</button>
+  <button data-view="vBank"><span class="ic">▦</span>Banco de ejercicios</button>
   <button data-view="vUpload"><span class="ic">＋</span>Subir ejercicio</button>
   <button data-view="vMine"><span class="ic">☰</span>Mis ejercicios</button>
   <button data-view="vHistory"><span class="ic">↺</span>Mi historial</button>
@@ -584,13 +621,14 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
 document.querySelectorAll("#drawer [data-view]").forEach(b=>b.addEventListener("click",()=>{closeMenu();if(b.dataset.view==="vUpload")resetUpload();go(b.dataset.view);}));
 function go(v){
   view=v;
-  ["vTrain","vUpload","vMine","vHistory","vReview"].forEach(x=>$(x).hidden=x!==v);
+  ["vTrain","vBank","vUpload","vMine","vHistory","vReview"].forEach(x=>$(x).hidden=x!==v);
   document.querySelectorAll("#drawer [data-view]").forEach(b=>b.setAttribute("aria-current",b.dataset.view===v));
   $("totalBox").hidden=v!=="vTrain";
   window.scrollTo(0,0);
   updateFab();
   if(v==="vTrain")render();
   if(v==="vUpload"){renderUpload();cargarEstadoPropuestas();}
+  if(v==="vBank")renderLib();
   if(v==="vMine")loadMine();
   if(v==="vHistory")loadHistory();
   if(v==="vReview")loadReview();
@@ -648,8 +686,8 @@ function wordHit(q,words){
   return words.some(t=>{const ts=stem(t);
     return t.includes(q)||ts.includes(qs)||(qs.length>=5&&(lev1(qs,ts)||lev1(qs,ts.slice(0,qs.length))));});
 }
-function searchScore(e){
-  const qw=norm(bankQuery).split(" ").filter(Boolean);
+function searchScore(e,q){
+  const qw=norm(q===undefined?bankQuery:q).split(" ").filter(Boolean);
   if(!qw.length)return 1;
   const nameW=norm(e.n).split(" "),allW=norm([e.n,e.m,e.t.join(" "),e.d].join(" ")).split(" ");
   if(!qw.every(q=>wordHit(q,allW)))return 0;
@@ -673,6 +711,62 @@ function renderBank(){
     return b;
   }));
 }
+/* ---------- Banco de ejercicios (solo consulta) y ficha del ejercicio ---------- */
+let libQuery="",libFilter="all";
+function renderLibFilters(){
+  const opts=[["all","Todos",null]].concat(TIPOS.map(t=>[t,t,colorOf_(t)]));
+  $("libFilters").replaceChildren(...opts.map(([k,n,c])=>{
+    const b=h("button",null,c?h("i"):null,n);
+    if(c)b.style.setProperty("--c",c);
+    b.setAttribute("aria-pressed",libFilter===k);
+    b.addEventListener("click",()=>{libFilter=k;renderLib();});
+    return b;
+  }));
+}
+function renderLib(){
+  renderLibFilters();
+  let items=EX.filter(e=>libFilter==="all"||e.t.includes(libFilter));
+  if(norm(libQuery)){const sc=new Map(items.map(e=>[e,searchScore(e,libQuery)]));items=items.filter(e=>sc.get(e)>0).sort((a,b)=>sc.get(b)-sc.get(a));}
+  $("libCount").textContent=items.length+(items.length===1?" ejercicio":" ejercicios");
+  if(!items.length){$("libList").replaceChildren(h("p",{className:"empty",textContent:norm(libQuery)?"No hay ejercicios que coincidan con «"+libQuery.trim()+"»"+(libFilter!=="all"?" con este filtro.":"."):"No hay ejercicios de este tipo."}));return;}
+  $("libList").replaceChildren(...items.map(e=>{
+    const b=h("button",{className:"ex lib"},
+      mkImg(e.f,""),
+      h("div",{className:"body"},h("b",{textContent:e.n}),h("div",{className:"tags"},tagEls(e.t)),h("span",{className:"more",textContent:"Ver ficha ›"})));
+    b.setAttribute("aria-label","Ver ficha de "+e.n);
+    b.addEventListener("click",()=>openFicha(e.id));
+    return b;
+  }));
+}
+$("libSearch").addEventListener("input",()=>{libQuery=$("libSearch").value;$("libClear").hidden=!libQuery;renderLib();});
+$("libClear").addEventListener("click",()=>{$("libSearch").value="";libQuery="";$("libClear").hidden=true;renderLib();$("libSearch").focus();});
+let fichaHist=false;
+function openFicha(id){
+  const e=BY[id];if(!e)return;
+  const sec=(t,...kids)=>h("div",{className:"fsec"},h("h3",{textContent:t}),...kids);
+  $("fName").textContent=e.n;
+  $("fBody").replaceChildren(...[
+    mkImg(e.f,e.n),
+    e.t.length?h("div",{className:"tags"},tagEls(e.t)):null,
+    e.m&&e.m!=="Sin material"?sec("Material",h("p",{textContent:e.m})):null,
+    e.d?sec("Cómo se hace",h("p",{textContent:e.d})):null
+  ].filter(Boolean));
+  const im=$("fBody").querySelector("img");if(im)im.className="fimg";
+  $("fBody").scrollTop=0;
+  $("ficha").hidden=false;$("fScrim").hidden=false;document.body.classList.add("noscroll");
+  if(!fichaHist){try{history.pushState({ficha:1},"");fichaHist=true;}catch(err){}}
+  $("fClose").focus();
+}
+function closeFicha(fromBack){
+  if($("ficha").hidden)return;
+  $("ficha").hidden=true;$("fScrim").hidden=true;document.body.classList.remove("noscroll");
+  if(fichaHist){fichaHist=false;if(!fromBack){try{history.back();}catch(err){}}}
+}
+$("fClose").addEventListener("click",()=>closeFicha(false));
+$("fScrim").addEventListener("click",()=>closeFicha(false));
+window.addEventListener("popstate",()=>{if(fichaHist||!$("ficha").hidden)closeFicha(true);});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("ficha").hidden)closeFicha(false);});
+
 function renderMine(){
   const m=cfg.mine;
   $("mineTitle").textContent="Tu circuito · "+m.length+(m.length===1?" ejercicio":" ejercicios");
